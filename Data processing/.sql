@@ -1,3 +1,4 @@
+-- STEP 1 - Cleaning user profiles (replace 'None' and blanks with 'Not Provided') and numbering each user's profile rows
 WITH profile_cleaning AS (
     SELECT
         UP.*,
@@ -10,12 +11,14 @@ WITH profile_cleaning AS (
     FROM brighttv.default.user_profiles UP
 ),
 
+-- STEP 2 - Removing duplicate profiles (keep only one profile row per user)
 cleaned_profiles AS (
     SELECT *
     FROM profile_cleaning
     WHERE profile_row = 1
 ),
 
+-- STEP 3 - Selecting the profile fields, filling in Race and classifying age into age groups
 user_profiles_classified AS (
     SELECT
         UserID,
@@ -43,6 +46,7 @@ user_profiles_classified AS (
     FROM cleaned_profiles
 ),
 
+-- STEP 4 - Reconciling the user IDs in the viewership table into one UserID
 viewership_users AS (
     SELECT
         V.*,
@@ -50,6 +54,7 @@ viewership_users AS (
     FROM brighttv.default.viewership2 V
 ),
 
+-- STEP 5 - Joining the viewership records with the cleaned user profiles
 joined_viewership AS (
     SELECT
         V.UserID0,
@@ -73,6 +78,7 @@ joined_viewership AS (
         ON V.Reconciled_UserID = P.UserID
 ),
 
+-- STEP 6 - Converting the viewing time from UTC to South African time (SAST)
 localized_viewership AS (
     SELECT
         *,
@@ -80,6 +86,7 @@ localized_viewership AS (
     FROM joined_viewership
 ),
 
+-- STEP 7 - Calculating the number of active days for each user
 user_active_days AS (
     SELECT
         UserID,
@@ -88,6 +95,7 @@ user_active_days AS (
     GROUP BY UserID
 ),
 
+-- STEP 8 - Calculating each session's duration in seconds and adding the active days to each session
 session_metrics AS (
     SELECT
         L.*,
@@ -100,6 +108,9 @@ session_metrics AS (
         ON L.UserID <=> A.UserID
 ),
 
+-- STEP 9 - Building the final session-level columns: date and time parts, weekday/weekend,
+--          time of day, session duration (seconds, minutes, hours), session type, demographics,
+--          monthly sessions and the "count each user once" columns
 session_classified AS (
 
     SELECT
@@ -112,6 +123,7 @@ session_classified AS (
         RecordDate_UTC,
         RecordDate_SAST,
 
+        -- STEP 9a - Date and time parts of the viewing session
         DATE(RecordDate_SAST) AS Viewing_date,
         YEAR(RecordDate_SAST) AS Viewing_year,
         MONTHNAME(RecordDate_SAST) AS Viewing_month,
@@ -120,12 +132,14 @@ session_classified AS (
         HOUR(RecordDate_SAST) AS Viewing_hour,
         DATE_FORMAT(RecordDate_SAST,'HH:mm:ss') AS Viewing_time,
 
+        -- STEP 9b - Classifying the day as Weekend or Weekday
         CASE
             WHEN DAYOFWEEK(RecordDate_SAST) IN (1,7)
                 THEN 'Weekend'
             ELSE 'Weekday'
         END AS Day_classification,
 
+        -- STEP 9c - Classifying the time of day
         CASE
             WHEN HOUR(RecordDate_SAST) BETWEEN 0 AND 5 THEN 'Late Night'
             WHEN HOUR(RecordDate_SAST) BETWEEN 6 AND 11 THEN 'Morning'
@@ -134,10 +148,12 @@ session_classified AS (
             ELSE 'Late Evening'
         END AS Time_of_day,
 
+        -- STEP 9d - Session duration in seconds, minutes and hours
         session_duration_seconds,
         session_duration_seconds / 60.0 AS session_duration_minutes,
         session_duration_seconds / 3600.0 AS session_duration_hours,
 
+        -- STEP 9e - Classifying the session by how long it lasted
         CASE
             WHEN session_duration_seconds < 300 THEN 'Quick Peek'
             WHEN session_duration_seconds < 1800 THEN 'Short Session'
@@ -146,6 +162,7 @@ session_classified AS (
             ELSE 'Binge Watch'
         END AS session_classification,
 
+        -- STEP 9f - User demographics
         Gender,
         Age,
         Race,
@@ -157,10 +174,12 @@ session_classified AS (
 
         /* ACTIVE DAYS PER USER */
 
+        -- STEP 9g - Active days per user
         active_days_per_user,
 
         /* MONTHLY SESSIONS PER USER */
 
+        -- STEP 9h - Monthly sessions per user
         COUNT(*)
         OVER (
             PARTITION BY UserID,
@@ -169,6 +188,7 @@ session_classified AS (
 
         /* MONTHLY SESSIONS PER USER + CHANNEL */
 
+        -- STEP 9i - Monthly sessions per user and channel
         COUNT(*)
         OVER (
             PARTITION BY UserID,
@@ -178,6 +198,7 @@ session_classified AS (
 
         /* 1 ROW PER USER FOR DEMOGRAPHIC COUNTS */
 
+        -- STEP 9j - Flags that give 1 to each user's first session only, so demographics are counted once per user
         CASE
             WHEN ROW_NUMBER()
                  OVER (
@@ -231,5 +252,6 @@ session_classified AS (
     FROM session_metrics
 )
 
+-- STEP 10 - Retrieving the final processed dataset
 SELECT *
 FROM session_classified;
