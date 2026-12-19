@@ -1,10 +1,8 @@
-# Bright-TV
-
 # BrightTV Viewership Analytics
 
 An end-to-end analysis of BrightTV user profiles and viewing sessions, built to help the Customer Value Management (CVM) team grow the subscriber base.
 
-**Tools:** SQL (Databricks), Excel (pivot tables), PowerPoint, Power BI
+**Tools:** SQL (Databricks), Excel (pivot tables), PowerPoint, Power BI, Lovable, looker Studio
 
 ## Business questions
 1. What are the user and usage trends?
@@ -28,7 +26,6 @@ An end-to-end analysis of BrightTV user profiles and viewing sessions, built to 
 3. **Join** sessions to profiles and convert time to SAST.
 4. **Create features:** viewing date, month, weekday, hour, weekday/weekend, time of day, session length (seconds, minutes, hours) and session type.
 5. **Count each user once** with `ROW_NUMBER() OVER (PARTITION BY UserID ...)` flags (`gender_user_count`, `province_user_count`, ...), so demographics are not inflated by multiple sessions.
-6. **Add** active days per user and monthly sessions per user and per user and channel.
 7. **Analyse** in Excel pivot tables (all duration totals shown in **hours**) and summarise in PowerPoint.
 
 > Tip: sum `session_duration_hours` per session row. Never sum per-user totals repeated on each session row, as that inflates hours.
@@ -46,15 +43,6 @@ An end-to-end analysis of BrightTV user profiles and viewing sessions, built to 
 - Add re-engagement campaigns for new users in their first two weeks.
 - Promote Africa Magic, Trace TV and Cartoon Network to grow female viewership.
 - Run regional campaigns in provinces with small user shares.
-
-## Repository structure
-```
-├── sql/BrightTV_session_table.sql
-├── excel/Bright_TV_processed_dataset_hours.xlsx
-├── presentation/BrightTV_Viewership_Insights.pptx
-├── powerbi/            # add your .pbix and screenshots here
-└── README.md
-```
 
 ## Data notes
 - Channel names have inconsistent capitals (`Supersport Live Events` vs `SuperSport Live Events`, `SawSee` vs `Sawsee`); these were combined for analysis.
